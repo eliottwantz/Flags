@@ -19,9 +19,10 @@ struct GameResultDetailView: View {
     _higherScoreCount = FetchOne(
       wrappedValue: 0,
       GameResult.where {
-        $0.score.gt(result.score)
-          || ($0.score.eq(result.score) && $0.rounds.lt(result.rounds))
-          || ($0.score.eq(result.score) && $0.rounds.eq(result.rounds) && $0.playedAt.gt(result.playedAt))
+        $0.gameMode.eq(result.gameMode)
+          && ($0.score.gt(result.score)
+            || ($0.score.eq(result.score) && $0.rounds.lt(result.rounds))
+            || ($0.score.eq(result.score) && $0.rounds.eq(result.rounds) && $0.playedAt.gt(result.playedAt)))
       }.count()
     )
   }
@@ -32,7 +33,7 @@ struct GameResultDetailView: View {
 
   var body: some View {
     List {
-      GameResultScoreHeader(score: result.score, rounds: result.rounds, rank: rank)
+      GameResultScoreHeader(score: result.score, rounds: result.rounds, rank: rank, gameMode: result.gameMode)
       GameResultStatsSection(result: result)
     }
     .navigationTitle(result.playedAt.formatted(date: .abbreviated, time: .shortened))
@@ -44,6 +45,14 @@ struct GameResultScoreHeader: View {
   let score: Int
   let rounds: Int
   let rank: Int
+  let gameMode: GameMode
+
+  private var roundsLabel: String {
+    switch gameMode {
+    case .guessCountry: "\(rounds) flags seen"
+    case .guessFlag: "\(rounds) countries seen"
+    }
+  }
 
   var body: some View {
     VStack(spacing: 14) {
@@ -58,7 +67,12 @@ struct GameResultScoreHeader: View {
         MedalScoreText(score: score, rank: rank)
       }
 
-      Text("\(rounds) flags seen")
+      Text(gameMode.title)
+        .font(.caption.bold())
+        .foregroundStyle(.secondary)
+        .textCase(.uppercase)
+        .tracking(2)
+      Text(roundsLabel)
         .font(.body)
         .foregroundStyle(.secondary)
     }
@@ -140,6 +154,9 @@ struct GameResultStatsSection: View {
 
   var body: some View {
     Section("Game stats") {
+      LabeledContent("Mode") {
+        Text(result.gameMode.title)
+      }
       LabeledContent("Date") {
         Text(result.playedAt, format: .dateTime.day().month().year())
       }

@@ -10,10 +10,43 @@ import SQLiteData
 import SwiftUI
 
 /// Dedicated history screen, synced via CloudKit so iOS and macOS show the same list.
+/// Results are separated per game mode with a filter picker.
 struct HistoryView: View {
-  @FetchAll(GameResult.order { $0.playedAt.desc() }.limit(20)) var recentResults
-  @FetchAll(GameResult.order { ($0.score.desc(), $0.rounds, $0.playedAt.desc()) }.limit(5)) var bestResults
+  @FetchAll(GameResult.order { $0.playedAt.desc() }.limit(100)) var allRecent
+  @FetchAll(GameResult.order { ($0.score.desc(), $0.rounds, $0.playedAt.desc()) }.limit(20)) var allBest
   @FetchOne(GameResult.count()) var totalCount = 0
+  @FetchOne(GameResult.where { $0.gameMode.eq(GameMode.guessCountry) }.count()) var countryCount = 0
+  @FetchOne(GameResult.where { $0.gameMode.eq(GameMode.guessFlag) }.count()) var flagCount = 0
+
+  @State private var filter: GameModeFilter = .all
+
+  private var recentResults: [GameResult] {
+    let filtered: [GameResult]
+    switch filter {
+    case .all: filtered = allRecent
+    case .guessCountry: filtered = allRecent.filter { $0.gameMode == .guessCountry }
+    case .guessFlag: filtered = allRecent.filter { $0.gameMode == .guessFlag }
+    }
+    return Array(filtered.prefix(20))
+  }
+
+  private var bestResults: [GameResult] {
+    let filtered: [GameResult]
+    switch filter {
+    case .all: filtered = allBest
+    case .guessCountry: filtered = allBest.filter { $0.gameMode == .guessCountry }
+    case .guessFlag: filtered = allBest.filter { $0.gameMode == .guessFlag }
+    }
+    return Array(filtered.prefix(5))
+  }
+
+  private var countForFilter: Int {
+    switch filter {
+    case .all: totalCount
+    case .guessCountry: countryCount
+    case .guessFlag: flagCount
+    }
+  }
 
   var body: some View {
     Group {
@@ -30,10 +63,37 @@ struct HistoryView: View {
         }
       }
     }
-    .navigationTitle("History (\(totalCount) total)")
+    .navigationTitle("History (\(countForFilter) total)")
     .toolbarTitleDisplayMode(.inline)
+    .toolbar {
+      ToolbarItem(placement: .principal) {
+        Picker("Mode", selection: $filter) {
+          ForEach(GameModeFilter.allCases) { mode in
+            Text(mode.title).tag(mode)
+          }
+        }
+        .pickerStyle(.segmented)
+        .frame(maxWidth: 280)
+      }
+    }
     .navigationDestination(for: GameResult.self) { result in
       GameResultDetailView(result: result)
+    }
+  }
+}
+
+enum GameModeFilter: String, Sendable, CaseIterable, Identifiable {
+  case all
+  case guessCountry
+  case guessFlag
+
+  var id: String { rawValue }
+
+  var title: String {
+    switch self {
+    case .all: "All"
+    case .guessCountry: "Country"
+    case .guessFlag: "Flag"
     }
   }
 }
@@ -72,6 +132,7 @@ struct GameResultRow: View {
   var body: some View {
     VStack {
       HStack {
+        GameModeBadge(mode: result.gameMode)
         Text(result.playedAt, style: .date)
           .font(.subheadline)
         Text(result.playedAt, style: .time)
@@ -89,7 +150,7 @@ struct GameResultRow: View {
     }
     .accessibilityElement(children: .combine)
     .accessibilityLabel(
-      "Scored \(result.score) out of \(result.rounds) on \(result.playedAt.formatted())"
+      "\(result.gameMode.title): scored \(result.score) out of \(result.rounds) on \(result.playedAt.formatted())"
     )
   }
 }
@@ -115,6 +176,7 @@ struct GameResultRankRow: View {
           .foregroundStyle(rankColor)
           .monospacedDigit()
           .frame(minWidth: 24, alignment: .leading)
+        GameModeBadge(mode: result.gameMode)
         Text(result.playedAt, style: .date)
           .font(.subheadline)
         Spacer()
@@ -129,8 +191,22 @@ struct GameResultRankRow: View {
     }
     .accessibilityElement(children: .combine)
     .accessibilityLabel(
-      "Rank \(rank), scored \(result.score) out of \(result.rounds) on \(result.playedAt.formatted())"
+      "\(result.gameMode.title), rank \(rank), scored \(result.score) out of \(result.rounds) on \(result.playedAt.formatted())"
     )
+  }
+}
+
+struct GameModeBadge: View {
+  let mode: GameMode
+
+  var body: some View {
+    Text(mode.shortTitle)
+      .font(.caption2.bold())
+      .textCase(.uppercase)
+      .padding(.horizontal, 6)
+      .padding(.vertical, 2)
+      .background(.secondary.opacity(0.15), in: .capsule)
+      .foregroundStyle(.secondary)
   }
 }
 
@@ -145,14 +221,16 @@ struct GameResultRankRow: View {
           playedAt: Date().addingTimeInterval(-3600),
           score: 12,
           rounds: 15,
-          durationSeconds: 60
+          durationSeconds: 60,
+          gameMode: .guessCountry
         )
         GameResult(
           id: UUID(1),
           playedAt: Date().addingTimeInterval(-7200),
           score: 7,
           rounds: 10,
-          durationSeconds: 60
+          durationSeconds: 60,
+          gameMode: .guessFlag
         )
       }
     }

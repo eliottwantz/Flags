@@ -16,9 +16,19 @@ struct ContentView: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.scenePhase) private var scenePhase
 
-  // Best comes straight from the database (nil = no games yet) and stays
-  // live when CloudKit delivers results from other devices.
-  @FetchOne(GameResult.order { $0.score.desc() }.select(\.score).limit(1)) var best: Int?
+  // Best per game mode, straight from the database (nil = no games yet).
+  @FetchOne(
+    GameResult.where { $0.gameMode.eq(GameMode.guessCountry) }.order { $0.score.desc() }.select(\.score).limit(1))
+  var bestCountry: Int?
+  @FetchOne(GameResult.where { $0.gameMode.eq(GameMode.guessFlag) }.order { $0.score.desc() }.select(\.score).limit(1))
+  var bestFlag: Int?
+
+  private var best: Int? {
+    switch viewModel.gameMode {
+    case .guessCountry: bestCountry
+    case .guessFlag: bestFlag
+    }
+  }
 
   var body: some View {
     Group {
@@ -35,16 +45,18 @@ struct ContentView: View {
         }
       case .ready:
         StartView(
-          best: best,
+          bestCountry: bestCountry,
+          bestFlag: bestFlag,
           language: viewModel.language,
           onLanguage: { viewModel.language = $0 },
-          onPlay: { viewModel.start() }
+          onSelect: { viewModel.start(mode: $0) }
         )
         .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
       case .playing:
         if let question = viewModel.question, let timerSession = viewModel.timerSession {
           GameView(
             question: question,
+            gameMode: viewModel.gameMode,
             lastResult: viewModel.lastResult,
             timerSession: timerSession,
             score: viewModel.score,
@@ -61,6 +73,7 @@ struct ContentView: View {
           score: viewModel.score,
           rounds: viewModel.rounds,
           best: best,
+          gameMode: viewModel.gameMode,
           onReplay: { viewModel.playAgain() },
           goHome: { viewModel.phase = .ready }
         )

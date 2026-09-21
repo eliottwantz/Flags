@@ -8,12 +8,13 @@ import Dependencies
 import SQLiteData
 import SwiftUI
 
-/// Pre-game screen: title, rules, language toggle, best score.
+/// Main menu: title, rules, language toggle, best scores, entry to game modes.
 struct StartView: View {
-  let best: Int?
+  let bestCountry: Int?
+  let bestFlag: Int?
   let language: AppLanguage
   let onLanguage: (AppLanguage) -> Void
-  let onPlay: () -> Void
+  let onSelect: (GameMode) -> Void
 
   var body: some View {
     NavigationStack {
@@ -23,7 +24,7 @@ struct StartView: View {
           .accessibilityHidden(true)
         Text("Guess the Flags")
           .font(.largeTitle.bold())
-        Text("Guess as many flags as you can in 1 minute. 6 choices per flag.")
+        Text("Pick a game mode. Guess as many as you can in 1 minute.")
           .foregroundStyle(.secondary)
           .multilineTextAlignment(.center)
 
@@ -41,13 +42,25 @@ struct StartView: View {
         .pickerStyle(.segmented)
         .frame(maxWidth: 240)
 
-        Button("Play", systemImage: "play.fill", action: onPlay)
-          .buttonStyle(.borderedProminent)
-          .controlSize(.large)
-          .font(.title3.bold())
-          .foregroundStyle(.accent.contrastingText())
+        NavigationLink(value: Destination.gameModes) {
+          Label("Choose game", systemImage: "gamecontroller.fill")
+            .font(.title3.bold())
+            .frame(maxWidth: 240)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .tint(.accentColor)
+        .foregroundStyle(.accent.contrastingText())
 
-        if let best, best > 0 {
+        if let bestCountry, bestCountry > 0, let bestFlag, bestFlag > 0 {
+          HStack(spacing: 16) {
+            Text("Country Best: \(bestCountry)")
+            Text("Flag Best: \(bestFlag)")
+          }
+          .font(.headline)
+          .foregroundStyle(.secondary)
+          .monospacedDigit()
+        } else if let best = [bestCountry, bestFlag].compactMap({ $0 }).max(), best > 0 {
           Text("Best: \(best)")
             .font(.headline)
             .foregroundStyle(.secondary)
@@ -58,20 +71,30 @@ struct StartView: View {
       .padding()
       .toolbar {
         ToolbarItem(placement: .primaryAction) {
-          NavigationLink(value: Destionation.history) {
+          NavigationLink(value: Destination.history) {
             Label("Recent games", systemImage: "clock")
           }
         }
       }
-      .navigationDestination(for: Destionation.self) { _ in
-        HistoryView()
+      .navigationDestination(for: Destination.self) { destination in
+        switch destination {
+        case .history:
+          HistoryView()
+        case .gameModes:
+          GameModeSelectionView(
+            bestCountry: bestCountry,
+            bestFlag: bestFlag,
+            onSelect: onSelect
+          )
+        }
       }
     }
   }
 }
 
-private enum Destionation: Hashable {
+enum Destination: Hashable {
   case history
+  case gameModes
 }
 
 #Preview(
@@ -80,7 +103,7 @@ private enum Destionation: Hashable {
     try $0.bootstrapDatabase()
   }
 ) {
-  StartView(best: nil, language: .english, onLanguage: { _ in }, onPlay: {})
+  StartView(bestCountry: nil, bestFlag: nil, language: .english, onLanguage: { _ in }, onSelect: { _ in })
 }
 
 #Preview(
@@ -89,5 +112,5 @@ private enum Destionation: Hashable {
     try $0.bootstrapDatabase()
   }
 ) {
-  StartView(best: 13, language: .french, onLanguage: { _ in }, onPlay: {})
+  StartView(bestCountry: 13, bestFlag: 9, language: .french, onLanguage: { _ in }, onSelect: { _ in })
 }

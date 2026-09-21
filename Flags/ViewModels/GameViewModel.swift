@@ -38,6 +38,7 @@ final class GameViewModel {
   var timerSession: GameTimer.Session?
   var lastResult: AnswerResult?
   var loadError: String?
+  var gameMode: GameMode = .guessCountry
   var language: AppLanguage {
     didSet { defaults.set(language.rawValue, forKey: Self.languageKey) }
   }
@@ -75,7 +76,8 @@ final class GameViewModel {
     }
   }
 
-  func start() {
+  func start(mode: GameMode) {
+    gameMode = mode
     timerTask?.cancel()
     feedbackTask?.cancel()
     score = 0
@@ -98,8 +100,12 @@ final class GameViewModel {
     }
   }
 
+  func start() {
+    start(mode: gameMode)
+  }
+
   func playAgain() {
-    start()
+    start(mode: gameMode)
   }
 
   func stop() {
@@ -173,7 +179,8 @@ final class GameViewModel {
             playedAt: Date(),
             score: score,
             rounds: rounds,
-            durationSeconds: Int(GameTimer.gameDuration)
+            durationSeconds: Int(GameTimer.gameDuration),
+            gameMode: gameMode
           )
         }
         .execute(db)

@@ -16,6 +16,7 @@ struct GameResult: Identifiable, Hashable {
   var score = 0
   var rounds = 0
   var durationSeconds = 60
+  var gameMode: GameMode = .guessCountry
 }
 
 extension GameResult {

@@ -42,6 +42,26 @@ extension DependencyValues {
       )
       .execute(db)
     }
+    migrator.registerMigration("Add gameMode to gameResults") { db in
+      try #sql(
+        """
+        ALTER TABLE "gameResults" ADD COLUMN "gameMode" TEXT NOT NULL DEFAULT 'guessCountry'
+        """
+      )
+      .execute(db)
+      try #sql(
+        """
+        CREATE INDEX "index_gameResults_on_gameMode" ON "gameResults"("gameMode")
+        """
+      )
+      .execute(db)
+      try #sql(
+        """
+        CREATE INDEX "index_gameResults_on_gameMode_score" ON "gameResults"("gameMode", "score")
+        """
+      )
+      .execute(db)
+    }
     try migrator.migrate(database)
     defaultDatabase = database
     defaultSyncEngine = try SyncEngine(for: database, tables: GameResult.self)

@@ -11,10 +11,18 @@ struct ResultView: View {
   let score: Int
   let rounds: Int
   let best: Int?
+  let gameMode: GameMode
   let onReplay: () -> Void
   let goHome: () -> Void
 
   private var isNewBest: Bool { score > 0 && score >= (best ?? 0) }
+
+  private var roundsLabel: String {
+    switch gameMode {
+    case .guessCountry: "\(rounds) flags seen"
+    case .guessFlag: "\(rounds) countries seen"
+    }
+  }
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var scoreAppeared = false
@@ -68,11 +76,17 @@ struct ResultView: View {
           .offset(y: scoreAppeared ? 0 : 8)
       }
       if rounds > 0 {
-        Text("\(rounds) flags seen")
+        Text(roundsLabel)
           .font(.subheadline)
           .foregroundStyle(.secondary)
           .opacity(controlsAppeared ? 1 : 0)
       }
+      Text(gameMode.title)
+        .font(.caption.bold())
+        .foregroundStyle(.secondary)
+        .textCase(.uppercase)
+        .tracking(2)
+        .opacity(controlsAppeared ? 1 : 0)
       VStack {
         Button("Play again", systemImage: "arrow.clockwise", action: onReplay)
           .buttonStyle(.borderedProminent)
@@ -201,11 +215,11 @@ private struct ExpandingRing: View {
 }
 
 #Preview("New best") {
-  ResultView(score: 12, rounds: 15, best: 12, onReplay: {}, goHome: {})
+  ResultView(score: 12, rounds: 15, best: 12, gameMode: .guessCountry, onReplay: {}, goHome: {})
 }
 
 #Preview("No new best") {
-  ResultView(score: 7, rounds: 10, best: 13, onReplay: {}, goHome: {})
+  ResultView(score: 7, rounds: 10, best: 13, gameMode: .guessFlag, onReplay: {}, goHome: {})
 }
 
 #Preview("Gold cup") {
