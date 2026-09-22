@@ -82,7 +82,6 @@ struct ContentView: View {
     }
     .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.8), value: viewModel.phase)
     .environment(\.locale, viewModel.language.locale)
-    .frame(maxWidth: 640)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .task { viewModel.load() }
     .onChange(of: scenePhase) { _, newPhase in

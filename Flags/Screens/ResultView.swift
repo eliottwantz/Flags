@@ -106,6 +106,7 @@ struct ResultView: View {
       .offset(y: controlsAppeared ? 0 : 20)
       Spacer()
     }
+    .frame(maxWidth: 720)
     .padding()
     .sensoryFeedback(.success, trigger: score)
     .sensoryFeedback(.success, trigger: medallionAppeared)

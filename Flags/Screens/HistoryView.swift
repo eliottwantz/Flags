@@ -63,6 +63,7 @@ struct HistoryView: View {
         }
       }
     }
+    .frame(maxWidth: 720)
     .navigationTitle("History (\(countForFilter) total)")
     .toolbarTitleDisplayMode(.inline)
     .toolbar {

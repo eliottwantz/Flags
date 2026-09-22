@@ -36,6 +36,7 @@ struct GameResultDetailView: View {
       GameResultScoreHeader(score: result.score, rounds: result.rounds, rank: rank, gameMode: result.gameMode)
       GameResultStatsSection(result: result)
     }
+    .frame(maxWidth: 720)
     .navigationTitle(result.playedAt.formatted(date: .abbreviated, time: .shortened))
     .toolbarTitleDisplayMode(.inline)
   }
