@@ -34,88 +34,82 @@ struct GameView: View {
   }
 
   var body: some View {
-    GeometryReader { geometry in
-      let compact = geometry.size.height < 700
-      VStack(spacing: compact ? 8 : 16) {
-        HUDView(timerSession: timerSession, score: score, best: best)
-          .padding(.top, compact ? 4 : 8)
+    VStack(spacing: 16) {
+      HUDView(timerSession: timerSession, score: score, best: best)
+        .padding([.top, .horizontal])
+        .frame(maxWidth: 720)
+
+      switch gameMode {
+      case .guessCountry:
+        FlagCardView(assetName: question.answer.assetName, feedback: lastResult)
+          .id(question.answer.id)
+          .layoutPriority(1)
+          .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
+          .keyframeAnimator(initialValue: CGFloat(0), trigger: wrongTrigger) { content, value in
+            content.offset(x: value)
+          } keyframes: { _ in
+            KeyframeTrack {
+              LinearKeyframe(0, duration: 0.05)
+              LinearKeyframe(-10, duration: 0.05)
+              LinearKeyframe(10, duration: 0.05)
+              LinearKeyframe(-6, duration: 0.05)
+              LinearKeyframe(0, duration: 0.05)
+            }
+          }
           .padding(.horizontal)
-          .frame(maxWidth: 720)
 
-        switch gameMode {
-        case .guessCountry:
-          FlagCardView(assetName: question.answer.assetName, feedback: lastResult)
-            .id(question.answer.id)
-            .layoutPriority(1)
-            .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
-            .keyframeAnimator(initialValue: CGFloat(0), trigger: wrongTrigger) { content, value in
-              content.offset(x: value)
-            } keyframes: { _ in
-              KeyframeTrack {
-                LinearKeyframe(0, duration: 0.05)
-                LinearKeyframe(-10, duration: 0.05)
-                LinearKeyframe(10, duration: 0.05)
-                LinearKeyframe(-6, duration: 0.05)
-                LinearKeyframe(0, duration: 0.05)
-              }
-            }
-            .padding(.horizontal)
-
-          LazyVGrid(columns: columns, spacing: 10) {
-            ForEach(Array(question.options.enumerated()), id: \.element.id) { index, country in
-              AnswerButton(
-                title: country.displayName(for: language),
-                state: state(for: country),
-                action: { onAnswer(country) },
-              )
-              .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
-              .accessibilityLabel("\(country.displayName(for: language))")
-            }
+        LazyVGrid(columns: columns, spacing: 10) {
+          ForEach(Array(question.options.enumerated()), id: \.element.id) { index, country in
+            AnswerButton(
+              title: country.displayName(for: language),
+              state: state(for: country),
+              action: { onAnswer(country) },
+            )
+            .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
+            .accessibilityLabel("\(country.displayName(for: language))")
           }
-          .frame(maxWidth: 960)
-          .padding()
-        case .guessFlag:
-          Text(question.answer.displayName(for: language))
-            .font(.system(size: compact ? 44 : 70))
-            .fontWeight(.bold)
-            .multilineTextAlignment(.center)
-            .lineLimit(2)
-            .minimumScaleFactor(0.8)
-            .id(question.answer.id)
-            .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
-            .keyframeAnimator(initialValue: CGFloat(0), trigger: wrongTrigger) { content, value in
-              content.offset(x: value)
-            } keyframes: { _ in
-              KeyframeTrack {
-                LinearKeyframe(0, duration: 0.05)
-                LinearKeyframe(-10, duration: 0.05)
-                LinearKeyframe(10, duration: 0.05)
-                LinearKeyframe(-6, duration: 0.05)
-                LinearKeyframe(0, duration: 0.05)
-              }
-            }
-            .padding(.horizontal)
-            .accessibilityLabel("Country to guess: \(question.answer.displayName(for: language))")
-
-          LazyVGrid(columns: columns, spacing: 10) {
-            ForEach(Array(question.options.enumerated()), id: \.element.id) { index, country in
-              FlagAnswerButton(
-                assetName: country.assetName,
-                accessibilityName: country.displayName(for: language),
-                state: state(for: country),
-                action: { onAnswer(country) },
-              )
-              .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
-              .frame(height: max(60, (geometry.size.height - (compact ? 200 : 250)) / 2))
-            }
-          }
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-          .padding(.horizontal, 10)
-          .padding(.bottom, 10)
         }
+        .frame(maxWidth: 960)
+        .padding()
+      case .guessFlag:
+        Text(question.answer.displayName(for: language))
+          .font(.system(size: 70))
+          .fontWeight(.bold)
+          .multilineTextAlignment(.center)
+          .lineLimit(2)
+          .minimumScaleFactor(0.8)
+          .id(question.answer.id)
+          .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
+          .keyframeAnimator(initialValue: CGFloat(0), trigger: wrongTrigger) { content, value in
+            content.offset(x: value)
+          } keyframes: { _ in
+            KeyframeTrack {
+              LinearKeyframe(0, duration: 0.05)
+              LinearKeyframe(-10, duration: 0.05)
+              LinearKeyframe(10, duration: 0.05)
+              LinearKeyframe(-6, duration: 0.05)
+              LinearKeyframe(0, duration: 0.05)
+            }
+          }
+          .padding(.horizontal)
+          .accessibilityLabel("Country to guess: \(question.answer.displayName(for: language))")
+
+        LazyVGrid(columns: columns, spacing: 10) {
+          ForEach(Array(question.options.enumerated()), id: \.element.id) { index, country in
+            FlagAnswerButton(
+              assetName: country.assetName,
+              accessibilityName: country.displayName(for: language),
+              state: state(for: country),
+              action: { onAnswer(country) },
+            )
+            .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
+            .aspectRatio(4 / 3, contentMode: .fit)
+          }
+        }
+        .padding()
       }
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.8), value: question)
     .sensoryFeedback(.success, trigger: score)
     .sensoryFeedback(.error, trigger: wrongTrigger)
