@@ -73,7 +73,11 @@ struct GameView: View {
         .padding()
       case .guessFlag:
         Text(question.answer.displayName(for: language))
-          .font(.system(size: 70))
+          #if os(macOS)
+            .font(.system(size: 60))
+          #else
+            .font(.system(size: 45))
+          #endif
           .fontWeight(.bold)
           .multilineTextAlignment(.center)
           .lineLimit(2)
@@ -103,10 +107,12 @@ struct GameView: View {
               action: { onAnswer(country) },
             )
             .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
-            .aspectRatio(4 / 3, contentMode: .fit)
           }
         }
-        .padding()
+        .frame(maxWidth: 1280)
+        #if os(macOS)
+          .padding()
+        #endif
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

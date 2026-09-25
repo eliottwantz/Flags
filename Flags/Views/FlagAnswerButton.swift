@@ -18,9 +18,14 @@ struct FlagAnswerButton: View {
       Image(assetName)
         .resizable()
         .scaledToFit()
-        .clipShape(RoundedRectangle(cornerRadius: 10))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(6)
+        .clipped()
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        #if os(macOS)
+          .padding()
+        #else
+          .padding(4)
+        #endif
         .background(tint, in: RoundedRectangle(cornerRadius: 14))
         .overlay {
           RoundedRectangle(cornerRadius: 14)
