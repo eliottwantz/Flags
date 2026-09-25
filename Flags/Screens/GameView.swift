@@ -25,6 +25,14 @@ struct GameView: View {
     if case .wrong(let picked, _) = lastResult { picked.id } else { "" }
   }
 
+  private var columns: [GridItem] {
+    #if os(macOS)
+      Array(repeating: .init(.flexible(), spacing: 10), count: 3)
+    #else
+      Array(repeating: .init(.flexible(), spacing: 10), count: 2)
+    #endif
+  }
+
   var body: some View {
     VStack(spacing: 16) {
       HUDView(timerSession: timerSession, score: score, best: best)
@@ -50,19 +58,19 @@ struct GameView: View {
           }
           .padding(.horizontal)
 
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 10)], spacing: 10) {
+        LazyVGrid(columns: columns, spacing: 10) {
           ForEach(Array(question.options.enumerated()), id: \.element.id) { index, country in
             AnswerButton(
               title: country.displayName(for: language),
               state: state(for: country),
-              action: { onAnswer(country) }
+              action: { onAnswer(country) },
             )
             .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
             .accessibilityLabel("\(country.displayName(for: language))")
           }
         }
+        .frame(maxWidth: 960)
         .padding()
-        .frame(maxWidth: 720)
       case .guessFlag:
         Text(question.answer.displayName(for: language))
           .font(.system(size: 70))
@@ -86,26 +94,18 @@ struct GameView: View {
           .padding(.horizontal)
           .accessibilityLabel("Country to guess: \(question.answer.displayName(for: language))")
 
-        LazyVGrid(
-          columns: [
-            GridItem(.flexible(), spacing: 10),
-            GridItem(.flexible(), spacing: 10),
-            GridItem(.flexible(), spacing: 10)
-          ],
-          spacing: 10
-        ) {
+        LazyVGrid(columns: columns, spacing: 10) {
           ForEach(Array(question.options.enumerated()), id: \.element.id) { index, country in
             FlagAnswerButton(
               assetName: country.assetName,
               accessibilityName: country.displayName(for: language),
               state: state(for: country),
-              action: { onAnswer(country) }
+              action: { onAnswer(country) },
             )
             .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
             .aspectRatio(4 / 3, contentMode: .fit)
           }
         }
-        .frame(maxWidth: 1280)
         .padding()
       }
     }
@@ -144,7 +144,7 @@ struct GameView: View {
     score: 7,
     best: 13,
     language: .french,
-    onAnswer: { _ in }
+    onAnswer: { _ in },
   )
   .padding()
 }
@@ -163,7 +163,7 @@ struct GameView: View {
     score: 7,
     best: 13,
     language: .french,
-    onAnswer: { _ in }
+    onAnswer: { _ in },
   )
   .padding()
 }
@@ -183,7 +183,7 @@ struct GameView: View {
     score: 7,
     best: 13,
     language: .french,
-    onAnswer: { _ in }
+    onAnswer: { _ in },
   )
   .padding()
 }
