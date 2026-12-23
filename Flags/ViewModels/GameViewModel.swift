@@ -31,7 +31,11 @@ final class GameViewModel {
   static let languageKey = "appLanguage"
 
   var phase: GamePhase = .loading
-  var countries: [Country] = []
+  var countries: [Country] = [] {
+    didSet { countriesByCode = Dictionary(countries.map { ($0.code, $0) }, uniquingKeysWith: { first, _ in first }) }
+  }
+  /// Every answered question of the current (or just finished) game, in order.
+  var roundLog: [RoundRecord] = []
   var question: GameQuestion?
   var score = 0
   var rounds = 0
@@ -44,6 +48,7 @@ final class GameViewModel {
   }
 
   private let defaults: UserDefaults
+  private var countriesByCode: [String: Country] = [:]
   private let engine = GameEngine()
   private let timer = GameTimer()
   private var timerTask: Task<Void, Never>?
@@ -82,6 +87,7 @@ final class GameViewModel {
     feedbackTask?.cancel()
     score = 0
     rounds = 0
+    roundLog = []
     lastResult = nil
     question = engine.makeQuestion(from: countries)
     let session = timer.makeSession()
@@ -106,6 +112,20 @@ final class GameViewModel {
 
   func playAgain() {
     start(mode: gameMode)
+  }
+
+  /// Abandons the current game without saving it and returns to the menu.
+  func quit() {
+    guard phase == .playing else { return }
+    stop()
+    lastResult = nil
+    question = nil
+    roundLog = []
+    phase = .ready
+  }
+
+  func country(code: String) -> Country? {
+    countriesByCode[code]
   }
 
   func stop() {
@@ -138,6 +158,7 @@ final class GameViewModel {
     guard phase == .playing, let question, lastResult == nil else { return false }
     rounds += 1
     let correct = country == question.answer
+    roundLog.append(RoundRecord(position: roundLog.count, answer: question.answer, picked: country))
     if correct {
       score += 1
       lastResult = .correct(country)
@@ -173,9 +194,12 @@ final class GameViewModel {
 
   private func saveResult() {
     withErrorReporting {
+      let resultID = UUID()
+      let roundLog = roundLog
       try database.write { db in
         try GameResult.insert {
           GameResult.Draft(
+            id: resultID,
             playedAt: Date(),
             score: score,
             rounds: rounds,
@@ -184,6 +208,19 @@ final class GameViewModel {
           )
         }
         .execute(db)
+        if !roundLog.isEmpty {
+          try GameRound.insert {
+            for round in roundLog {
+              GameRound.Draft(
+                gameResultID: resultID,
+                position: round.position,
+                answerCode: round.answer.code,
+                pickedCode: round.picked.code
+              )
+            }
+          }
+          .execute(db)
+        }
       }
     }
   }

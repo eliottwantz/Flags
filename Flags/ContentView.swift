@@ -10,7 +10,7 @@ import Dependencies
 import SQLiteData
 import SwiftUI
 
-/// Root: owns the ViewModel and switches between loading / ready / playing / finished.
+/// Root: switches between loading / home / playing / finished.
 struct ContentView: View {
   @Environment(GameViewModel.self) private var viewModel
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -44,14 +44,10 @@ struct ContentView: View {
           ProgressView("Loading flags…")
         }
       case .ready:
-        StartView(
-          bestCountry: bestCountry,
-          bestFlag: bestFlag,
-          language: viewModel.language,
-          onLanguage: { viewModel.language = $0 },
-          onSelect: { viewModel.start(mode: $0) }
-        )
-        .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
+        HomeRootView()
+          // Opacity only: scaling a NavigationSplitView/NavigationStack in and out
+          // made the macOS window adopt a bogus ~50k pt height (Results → Home).
+          .transition(.opacity)
       case .playing:
         if let question = viewModel.question, let timerSession = viewModel.timerSession {
           GameView(
@@ -62,9 +58,10 @@ struct ContentView: View {
             score: viewModel.score,
             best: best,
             language: viewModel.language,
-            onAnswer: { viewModel.answer($0) }
+            onAnswer: { viewModel.answer($0) },
+            onQuit: { viewModel.quit() }
           )
-          .transition(reduceMotion ? .opacity : .slide.combined(with: .opacity))
+          .transition(.opacity)
         } else {
           ProgressView("Loading flags…")
         }
@@ -74,15 +71,20 @@ struct ContentView: View {
           rounds: viewModel.rounds,
           best: best,
           gameMode: viewModel.gameMode,
+          roundLog: viewModel.roundLog,
+          language: viewModel.language,
           onReplay: { viewModel.playAgain() },
           goHome: { viewModel.phase = .ready }
         )
-        .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
+        .transition(.opacity)
       }
     }
     .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.8), value: viewModel.phase)
     .environment(\.locale, viewModel.language.locale)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+    #if os(macOS)
+      .frame(minWidth: 760, minHeight: 600)
+    #endif
     .task { viewModel.load() }
     .onChange(of: scenePhase) { _, newPhase in
       if newPhase == .active {

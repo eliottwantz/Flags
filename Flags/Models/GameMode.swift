@@ -6,42 +6,35 @@
 
 import Foundation
 import SQLiteData
+import SwiftUI
 
-/// Playable game modes.
-///
-/// - `guessCountry`: see a flag, pick the country name (original mode).
-/// - `guessFlag`: see a country name, pick the flag (reverse mode).
 enum GameMode: String, Sendable, Codable, CaseIterable, Identifiable, QueryBindable {
   case guessCountry
   case guessFlag
 
   var id: String { rawValue }
 
-  var title: String {
+  // `LocalizedStringKey` (not `String`) so the String Catalog extracts these and
+  // `Text` resolves them against the in-app `\.locale` override.
+
+  var title: LocalizedStringKey {
     switch self {
     case .guessCountry: "Guess the Country"
     case .guessFlag: "Guess the Flag"
     }
   }
 
-  var shortTitle: String {
+  var shortTitle: LocalizedStringKey {
     switch self {
     case .guessCountry: "Country"
     case .guessFlag: "Flag"
     }
   }
 
-  var description: String {
+  var description: LocalizedStringKey {
     switch self {
-    case .guessCountry: "See a flag, pick the right country name."
-    case .guessFlag: "See a country name, tap the right flag."
-    }
-  }
-
-  var rules: String {
-    switch self {
-    case .guessCountry: "Guess as many flags as you can in 1 minute. 6 names per flag."
-    case .guessFlag: "Guess as many countries as you can in 1 minute. 6 flags per name."
+    case .guessCountry: "See a flag, pick its name"
+    case .guessFlag: "See a name, pick its flag"
     }
   }
 
@@ -49,6 +42,14 @@ enum GameMode: String, Sendable, Codable, CaseIterable, Identifiable, QueryBinda
     switch self {
     case .guessCountry: "textformat"
     case .guessFlag: "flag.fill"
+    }
+  }
+
+  /// Keyboard shortcut digit used by the Game menu (⌘1, ⌘2).
+  var shortcutDigit: Character {
+    switch self {
+    case .guessCountry: "1"
+    case .guessFlag: "2"
     }
   }
 }

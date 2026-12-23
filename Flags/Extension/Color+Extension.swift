@@ -24,6 +24,15 @@ extension Color {
   /// Bronze for rank 3 (#CD7F32).
   static let medalBronze = Color(red: 0.804, green: 0.498, blue: 0.196)
 
+  /// Neutral card/plate fill that adapts to light and dark mode.
+  static let surface = Color.primary.opacity(0.06)
+  /// Slightly stronger neutral fill (pressed states, tracks).
+  static let surfaceStrong = Color.primary.opacity(0.12)
+  /// Green readable as text on the window background (system green is too light).
+  static let correctInk = Color.green.mix(with: .primary, by: 0.3)
+  /// Red readable as text on the window background.
+  static let wrongInk = Color.red.mix(with: .primary, by: 0.15)
+
   /// Returns black or white, whichever contrasts better with this color.
   func contrastingText() -> Color {
     var r: CGFloat = 0

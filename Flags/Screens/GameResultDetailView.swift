@@ -13,6 +13,8 @@ struct GameResultDetailView: View {
   let result: GameResult
 
   @FetchOne var higherScoreCount = 0
+  @FetchAll var rounds: [GameRound]
+  @Environment(GameViewModel.self) private var viewModel
 
   init(result: GameResult) {
     self.result = result
@@ -25,6 +27,17 @@ struct GameResultDetailView: View {
             || ($0.score.eq(result.score) && $0.rounds.eq(result.rounds) && $0.playedAt.gt(result.playedAt)))
       }.count()
     )
+    _rounds = FetchAll(GameRound.where { $0.gameResultID.eq(result.id) }.order(by: \.position))
+  }
+
+  /// Missed rounds mapped back to countries (rounds from older games don't exist).
+  private var missed: [RoundRecord] {
+    rounds.filter { !$0.isCorrect }.compactMap { round in
+      guard let answer = viewModel.country(code: round.answerCode),
+        let picked = viewModel.country(code: round.pickedCode)
+      else { return nil }
+      return RoundRecord(position: round.position, answer: answer, picked: picked)
+    }
   }
 
   private var rank: Int {
@@ -34,6 +47,13 @@ struct GameResultDetailView: View {
   var body: some View {
     List {
       GameResultScoreHeader(score: result.score, rounds: result.rounds, rank: rank, gameMode: result.gameMode)
+      if !rounds.isEmpty {
+        Section {
+          MissedSection(missed: missed, rounds: rounds.count, language: viewModel.language)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+        }
+      }
       GameResultStatsSection(result: result)
     }
     .frame(maxWidth: 720)
@@ -47,13 +67,6 @@ struct GameResultScoreHeader: View {
   let rounds: Int
   let rank: Int
   let gameMode: GameMode
-
-  private var roundsLabel: String {
-    switch gameMode {
-    case .guessCountry: "\(rounds) flags seen"
-    case .guessFlag: "\(rounds) countries seen"
-    }
-  }
 
   var body: some View {
     VStack(spacing: 14) {
@@ -69,11 +82,9 @@ struct GameResultScoreHeader: View {
       }
 
       Text(gameMode.title)
-        .font(.caption.bold())
+        .font(.subheadline.bold())
         .foregroundStyle(.secondary)
-        .textCase(.uppercase)
-        .tracking(2)
-      Text(roundsLabel)
+      RoundsSeenText(rounds: rounds, mode: gameMode)
         .font(.body)
         .foregroundStyle(.secondary)
     }
@@ -169,7 +180,7 @@ struct GameResultStatsSection: View {
           .monospacedDigit()
       }
       LabeledContent("Rounds") {
-        Text("\(result.rounds) seen")
+        Text("\(result.rounds)")
           .monospacedDigit()
       }
       LabeledContent("Accuracy") {
@@ -212,6 +223,7 @@ struct GameResultStatsSection: View {
       )
     )
   }
+  .environment(GameViewModel())
 }
 
 #Preview(
@@ -249,6 +261,7 @@ struct GameResultStatsSection: View {
       )
     )
   }
+  .environment(GameViewModel())
 }
 
 #Preview(
@@ -286,6 +299,7 @@ struct GameResultStatsSection: View {
       )
     )
   }
+  .environment(GameViewModel())
 }
 
 #Preview(
@@ -330,4 +344,5 @@ struct GameResultStatsSection: View {
       )
     )
   }
+  .environment(GameViewModel())
 }

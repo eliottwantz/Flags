@@ -6,90 +6,107 @@
 
 import SwiftUI
 
-/// Top bar: timer + score. `TimelineView` only refreshes presentation;
-/// `GameTimer` owns expiration and emits the state-changing event.
+/// Top bar: quit, countdown bar, seconds, score and best.
+/// `TimelineView` only refreshes presentation; `GameTimer` owns expiration
+/// and emits the state-changing event.
 struct HUDView: View {
   let timerSession: GameTimer.Session
   let score: Int
   let best: Int?
+  let onQuit: () -> Void
 
   #if os(macOS)
-    private var vSpacing: CGFloat { 10 }
-    private var hSpacing: CGFloat { 10 }
-    private var timerFont: Font { .largeTitle.monospacedDigit().bold() }
-    private var scoreFont: Font { .title.bold() }
-    private var bestFont: Font { .callout }
+    private let scoreFont: Font = .system(size: 34, weight: .heavy, design: .rounded)
+    private let timeFont: Font = .title2.monospacedDigit().bold()
   #else
-    private var vSpacing: CGFloat { 6 }
-    private var hSpacing: CGFloat { 6 }
-    private var timerFont: Font { .title2.monospacedDigit().bold() }
-    private var scoreFont: Font { .title2.bold() }
-    private var bestFont: Font { .caption }
+    private let scoreFont: Font = .system(size: 28, weight: .heavy, design: .rounded)
+    private let timeFont: Font = .headline.monospacedDigit()
   #endif
 
   var body: some View {
-    TimelineView(.periodic(from: .now, by: 1.0)) { _ in
-      let timer = timerSession.snapshot()
+    VStack(spacing: 10) {
+      HStack(spacing: 12) {
+        Button(action: onQuit) {
+          Label("Quit game", systemImage: "xmark")
+            .labelStyle(.iconOnly)
+            .font(.body.weight(.semibold))
+            .frame(width: 22, height: 22)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.circle)
+        .tint(.secondary)
+        .foregroundStyle(.primary)
+        .keyboardShortcut(.cancelAction)
+        .help(Text("Quit game (Esc)"))
 
-      VStack(spacing: vSpacing) {
-        HStack {
-          HStack(spacing: hSpacing) {
-            Image(systemName: "timer")
-              .imageScale(.large)
-              .scaleEffect(timer.isUrgent ? 1.08 : 1)
-              .animation(
-                timer.isUrgent
-                  ? .easeInOut(duration: 0.5).repeatForever(autoreverses: true) : .default,
-                value: timer.isUrgent
-              )
+        TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { context in
+          let timer = timerSession.snapshot(at: context.date)
+          HStack(spacing: 10) {
+            TimeBar(fraction: timer.total > 0 ? timer.remaining / timer.total : 0, isUrgent: timer.isUrgent)
             Text("\(timer.seconds)s")
+              .font(timeFont)
+              .foregroundStyle(timer.isUrgent ? Color.wrongInk : .primary)
               .contentTransition(.numericText(countsDown: true))
               .animation(.default, value: timer.seconds)
+              .frame(minWidth: 40, alignment: .trailing)
           }
-          .font(timerFont)
-          .foregroundStyle(timer.isUrgent ? .red : .primary)
+          .accessibilityElement(children: .ignore)
           .accessibilityLabel(Text("Time left: \(timer.seconds) seconds"))
-
-          Spacer()
-
-          VStack(alignment: .trailing, spacing: 2) {
-            Text("Score: \(score)")
-              .font(scoreFont)
-              .monospacedDigit()
-              .contentTransition(.numericText())
-              .animation(.default, value: score)
-            if let best {
-              Text("Best: \(best)")
-                .font(bestFont)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-            }
-          }
         }
-        ProgressView(value: timer.remaining, total: timer.total)
-          .tint(timer.isUrgent ? .red : .accentColor)
-          #if os(macOS)
-            .controlSize(.large)
-            .padding(.top, 2)
-          #endif
       }
-      #if os(macOS)
-        .padding(.vertical, 8)
-      #endif
+
+      HStack(alignment: .firstTextBaseline) {
+        Text("\(score)")
+          .font(scoreFont)
+          .monospacedDigit()
+          .contentTransition(.numericText())
+          .animation(.default, value: score)
+          .accessibilityLabel(Text("Score: \(score)"))
+        Spacer()
+        if let best {
+          Label {
+            Text("Best \(best)")
+          } icon: {
+            Image(systemName: "trophy.fill")
+              .foregroundStyle(Color.medalGold)
+          }
+          .font(.subheadline.weight(.semibold))
+          .foregroundStyle(.secondary)
+          .monospacedDigit()
+        }
+      }
     }
   }
 }
 
+/// Countdown capsule. Custom instead of `ProgressView` so it keeps the accent
+/// color in an inactive macOS window.
+private struct TimeBar: View {
+  let fraction: Double
+  let isUrgent: Bool
+
+  var body: some View {
+    Capsule()
+      .fill(Color.surfaceStrong)
+      .overlay(alignment: .leading) {
+        GeometryReader { proxy in
+          Capsule()
+            .fill(isUrgent ? Color.red : Color.accentColor)
+            .frame(width: max(0, min(1, fraction)) * proxy.size.width)
+        }
+      }
+      .clipShape(.capsule)
+      .frame(height: 8)
+      .animation(.default, value: isUrgent)
+  }
+}
+
 #Preview("Full time") {
-  HUDView(timerSession: GameTimer().makeSession(), score: 0, best: nil)
+  HUDView(timerSession: GameTimer().makeSession(), score: 0, best: nil, onQuit: {})
     .padding()
 }
 
 #Preview("Urgent") {
-  HUDView(
-    timerSession: GameTimer().makeSession(duration: 8),
-    score: 7,
-    best: 13
-  )
-  .padding()
+  HUDView(timerSession: GameTimer().makeSession(duration: 8), score: 7, best: 13, onQuit: {})
+    .padding()
 }

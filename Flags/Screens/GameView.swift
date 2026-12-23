@@ -7,7 +7,7 @@
 import SwiftUI
 
 /// Playing screen.
-/// - `.guessCountry`: flag center, 6 country names below.
+/// - `.guessCountry`: flag stage, 6 country names below.
 /// - `.guessFlag`: country name prompt, 6 flags below.
 struct GameView: View {
   let question: GameQuestion
@@ -18,6 +18,7 @@ struct GameView: View {
   let best: Int?
   let language: AppLanguage
   let onAnswer: (Country) -> Void
+  let onQuit: () -> Void
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -25,100 +26,108 @@ struct GameView: View {
     if case .wrong(let picked, _) = lastResult { picked.id } else { "" }
   }
 
-  private var columns: [GridItem] {
-    #if os(macOS)
-      Array(repeating: .init(.flexible(), spacing: 10), count: 3)
-    #else
-      Array(repeating: .init(.flexible(), spacing: 10), count: 2)
-    #endif
-  }
+  #if os(macOS)
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 14), count: 3)
+    private let contentMaxWidth: CGFloat = 1080
+    private let boardGridSpacing: CGFloat = 20
+    private let boardInnerPadding: CGFloat = 28
+    private let showsKeyHints = true
+  #else
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 2)
+    private let contentMaxWidth: CGFloat = 720
+    private let boardGridSpacing: CGFloat = 14
+    private let boardInnerPadding: CGFloat = 16
+    private let showsKeyHints = false
+  #endif
 
   var body: some View {
-    VStack(spacing: 16) {
-      HUDView(timerSession: timerSession, score: score, best: best)
+    VStack(spacing: 14) {
+      HUDView(timerSession: timerSession, score: score, best: best, onQuit: onQuit)
         .padding([.top, .horizontal])
-        .frame(maxWidth: 720)
+        .frame(maxWidth: contentMaxWidth)
 
       switch gameMode {
       case .guessCountry:
-        FlagCardView(assetName: question.answer.assetName, feedback: lastResult)
-          .id(question.answer.id)
-          .layoutPriority(1)
-          .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
-          .keyframeAnimator(initialValue: CGFloat(0), trigger: wrongTrigger) { content, value in
-            content.offset(x: value)
-          } keyframes: { _ in
-            KeyframeTrack {
-              LinearKeyframe(0, duration: 0.05)
-              LinearKeyframe(-10, duration: 0.05)
-              LinearKeyframe(10, duration: 0.05)
-              LinearKeyframe(-6, duration: 0.05)
-              LinearKeyframe(0, duration: 0.05)
-            }
-          }
-          .padding(.horizontal)
-
-        LazyVGrid(columns: columns, spacing: 10) {
-          ForEach(Array(question.options.enumerated()), id: \.element.id) { index, country in
-            AnswerButton(
-              title: country.displayName(for: language),
-              state: state(for: country),
-              action: { onAnswer(country) },
-            )
-            .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
-            .accessibilityLabel("\(country.displayName(for: language))")
-          }
-        }
-        .frame(maxWidth: 960)
-        .padding()
+        guessCountryBoard
       case .guessFlag:
-        Text(question.answer.displayName(for: language))
-          #if os(macOS)
-            .font(.system(size: 60))
-          #else
-            .font(.system(size: 45))
-          #endif
-          .fontWeight(.bold)
-          .multilineTextAlignment(.center)
-          .lineLimit(2)
-          .minimumScaleFactor(0.8)
-          .id(question.answer.id)
-          .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
-          .keyframeAnimator(initialValue: CGFloat(0), trigger: wrongTrigger) { content, value in
-            content.offset(x: value)
-          } keyframes: { _ in
-            KeyframeTrack {
-              LinearKeyframe(0, duration: 0.05)
-              LinearKeyframe(-10, duration: 0.05)
-              LinearKeyframe(10, duration: 0.05)
-              LinearKeyframe(-6, duration: 0.05)
-              LinearKeyframe(0, duration: 0.05)
-            }
-          }
-          .padding(.horizontal)
-          .accessibilityLabel("Country to guess: \(question.answer.displayName(for: language))")
-
-        LazyVGrid(columns: columns, spacing: 10) {
-          ForEach(Array(question.options.enumerated()), id: \.element.id) { index, country in
-            FlagAnswerButton(
-              assetName: country.assetName,
-              accessibilityName: country.displayName(for: language),
-              state: state(for: country),
-              action: { onAnswer(country) },
-            )
-            .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
-          }
-        }
-        .frame(maxWidth: 1280)
-        #if os(macOS)
-          .padding()
-        #endif
+        guessFlagBoard
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.8), value: question)
     .sensoryFeedback(.success, trigger: score)
     .sensoryFeedback(.error, trigger: wrongTrigger)
+  }
+
+  // MARK: - Guess the Country
+
+  private var guessCountryBoard: some View {
+    VStack(spacing: 12) {
+      FlagCardView(assetName: question.answer.assetName)
+        .id(question.answer.id)
+        .transition(reduceMotion ? .opacity : .scale(scale: 0.92).combined(with: .opacity))
+        .shake(trigger: wrongTrigger, enabled: !reduceMotion)
+        .layoutPriority(1)
+
+      AnswerFeedbackLine(result: lastResult, language: language)
+
+      LazyVGrid(columns: columns, spacing: 10) {
+        ForEach(Array(question.options.enumerated()), id: \.element.id) { index, country in
+          AnswerButton(
+            title: country.displayName(for: language),
+            state: state(for: country),
+            shortcutHint: showsKeyHints ? index + 1 : nil,
+            action: { onAnswer(country) }
+          )
+          .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [])
+        }
+      }
+      .frame(maxWidth: 960)
+    }
+    .padding([.horizontal, .bottom])
+    .frame(maxWidth: contentMaxWidth)
+  }
+
+  // MARK: - Guess the Flag
+
+  @ViewBuilder
+  private var guessFlagBoard: some View {
+    VStack(spacing: 4) {
+      Text("Find the flag of")
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(.secondary)
+
+      Text(question.answer.displayName(for: language))
+        #if os(macOS)
+          .font(.system(size: 48, weight: .bold))
+        #else
+          .font(.system(size: 34, weight: .bold))
+        #endif
+        .multilineTextAlignment(.center)
+        .lineLimit(2)
+        .minimumScaleFactor(0.7)
+        .id(question.answer.id)
+        .transition(reduceMotion ? .opacity : .scale(scale: 0.92).combined(with: .opacity))
+        .shake(trigger: wrongTrigger, enabled: !reduceMotion)
+        .accessibilityLabel(Text("Country to guess: \(question.answer.displayName(for: language))"))
+    }
+    .padding(.horizontal)
+
+    LazyVGrid(columns: columns, spacing: boardGridSpacing) {
+      ForEach(Array(question.options.enumerated()), id: \.element.id) { index, country in
+        FlagAnswerButton(
+          assetName: country.assetName,
+          name: country.displayName(for: language),
+          state: state(for: country),
+          action: { onAnswer(country) }
+        )
+        .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [])
+      }
+    }
+    .padding(boardInnerPadding)
+    .background(Color.surface, in: .rect(cornerRadius: 24))
+    .frame(maxWidth: contentMaxWidth)
+    .padding(.horizontal)
   }
 
   private func state(for country: Country) -> AnswerButton.State {
@@ -136,14 +145,44 @@ struct GameView: View {
   }
 }
 
-#Preview("Guess country idle") {
+private extension View {
+  /// Short horizontal shake, replayed whenever `trigger` changes.
+  func shake(trigger: String, enabled: Bool) -> some View {
+    modifier(ShakeEffect(trigger: trigger, enabled: enabled))
+  }
+}
+
+private struct ShakeEffect: ViewModifier {
+  let trigger: String
+  let enabled: Bool
+
+  func body(content: Content) -> some View {
+    content.keyframeAnimator(initialValue: CGFloat(0), trigger: trigger) { content, value in
+      content.offset(x: enabled ? value : 0)
+    } keyframes: { _ in
+      KeyframeTrack {
+        LinearKeyframe(0, duration: 0.05)
+        LinearKeyframe(-10, duration: 0.05)
+        LinearKeyframe(10, duration: 0.05)
+        LinearKeyframe(-6, duration: 0.05)
+        LinearKeyframe(0, duration: 0.05)
+      }
+    }
+  }
+}
+
+private func previewQuestion() -> GameQuestion {
   let answer = Country(code: "VU", code3: "VUT", nameEN: "Vanuatu", nameFR: "Vanuatu", emoji: "🇻🇺")
   let names = ["Suriname", "Netherlands", "Kuwait", "Botswana", "Tajikistan", "Vanuatu"]
   let options = zip(["SR", "NL", "KW", "BW", "TJ", "VU"], names).map { code, name in
     Country(code: code, code3: nil, nameEN: name, nameFR: name, emoji: nil)
   }
-  return GameView(
-    question: GameQuestion(answer: answer, options: options),
+  return GameQuestion(answer: answer, options: options)
+}
+
+#Preview("Guess country idle") {
+  GameView(
+    question: previewQuestion(),
     gameMode: .guessCountry,
     lastResult: nil,
     timerSession: GameTimer().makeSession(duration: 32),
@@ -151,45 +190,21 @@ struct GameView: View {
     best: 13,
     language: .french,
     onAnswer: { _ in },
+    onQuit: {}
   )
-  .padding()
-}
-
-#Preview("Guess flag idle") {
-  let answer = Country(code: "VU", code3: "VUT", nameEN: "Vanuatu", nameFR: "Vanuatu", emoji: "🇻🇺")
-  let names = ["Suriname", "Netherlands", "Kuwait", "Botswana", "Tajikistan", "Vanuatu"]
-  let options = zip(["SR", "NL", "KW", "BW", "TJ", "VU"], names).map { code, name in
-    Country(code: code, code3: nil, nameEN: name, nameFR: name, emoji: nil)
-  }
-  return GameView(
-    question: GameQuestion(answer: answer, options: options),
-    gameMode: .guessFlag,
-    lastResult: nil,
-    timerSession: GameTimer().makeSession(duration: 32),
-    score: 7,
-    best: 13,
-    language: .french,
-    onAnswer: { _ in },
-  )
-  .padding()
 }
 
 #Preview("Guess flag wrong") {
-  let answer = Country(code: "VU", code3: "VUT", nameEN: "Vanuatu", nameFR: "Vanuatu", emoji: "🇻🇺")
-  let names = ["Suriname", "Netherlands", "Kuwait", "Botswana", "Tajikistan", "Vanuatu"]
-  let options = zip(["SR", "NL", "KW", "BW", "TJ", "VU"], names).map { code, name in
-    Country(code: code, code3: nil, nameEN: name, nameFR: name, emoji: nil)
-  }
-  let picked = options[0]
-  return GameView(
-    question: GameQuestion(answer: answer, options: options),
+  let question = previewQuestion()
+  GameView(
+    question: question,
     gameMode: .guessFlag,
-    lastResult: .wrong(picked: picked, correct: answer),
+    lastResult: .wrong(picked: question.options[0], correct: question.answer),
     timerSession: GameTimer().makeSession(duration: 8),
     score: 7,
     best: 13,
     language: .french,
     onAnswer: { _ in },
+    onQuit: {}
   )
-  .padding()
 }

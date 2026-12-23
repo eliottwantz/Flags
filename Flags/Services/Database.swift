@@ -62,8 +62,28 @@ extension DependencyValues {
       )
       .execute(db)
     }
+    migrator.registerMigration("Create gameRounds") { db in
+      try #sql(
+        """
+        CREATE TABLE "gameRounds" (
+          "id" TEXT PRIMARY KEY NOT NULL ON CONFLICT REPLACE DEFAULT (uuid()),
+          "gameResultID" TEXT NOT NULL REFERENCES "gameResults"("id") ON DELETE CASCADE,
+          "position" INTEGER NOT NULL ON CONFLICT REPLACE DEFAULT 0,
+          "answerCode" TEXT NOT NULL ON CONFLICT REPLACE DEFAULT '',
+          "pickedCode" TEXT NOT NULL ON CONFLICT REPLACE DEFAULT ''
+        ) STRICT
+        """
+      )
+      .execute(db)
+      try #sql(
+        """
+        CREATE INDEX "index_gameRounds_on_gameResultID" ON "gameRounds"("gameResultID")
+        """
+      )
+      .execute(db)
+    }
     try migrator.migrate(database)
     defaultDatabase = database
-    defaultSyncEngine = try SyncEngine(for: database, tables: GameResult.self)
+    defaultSyncEngine = try SyncEngine(for: database, tables: GameResult.self, GameRound.self)
   }
 }
